@@ -63,7 +63,7 @@ build: deps
 	cask exec $(EMACS) -Q --batch --eval "(setq byte-compile-error-on-warn t)" -f batch-byte-compile $(PACKAGE_NAME).el
 
 lint: build
-	cask exec $(EMACS) -Q --batch -l package-lint -f package-lint-batch-and-exit $(PACKAGE_NAME).el
+	cask emacs --batch -l package-lint -f package-lint-batch-and-exit $(PACKAGE_NAME).el
 	cask exec $(EMACS) -Q --batch -l checkdoc $(PACKAGE_NAME).el \
 		--eval '(let ((checkdoc-create-error-function (lambda (text start &rest _) (error "%s:%d: %s" (buffer-name) (line-number-at-pos start) text)))) (checkdoc-current-buffer t))'
 
