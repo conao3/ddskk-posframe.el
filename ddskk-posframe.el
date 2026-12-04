@@ -1,10 +1,10 @@
-;;; ddskk-posframe.el --- Show Henkan tooltip for ddskk via posframe       -*- lexical-binding: t; -*-
+;;; ddskk-posframe.el --- Show DDSKK conversion candidates -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2019  Naoya Yamashita
 
 ;; Author: Naoya Yamashita <conao3@gmail.com>
 ;; Maintainer: Naoya Yamashita <conao3@gmail.com>
-;; Keywords: tooltip convenience posframe
+;; Keywords: convenience, i18n
 ;; Version: 1.0.9
 ;; URL: https://github.com/conao3/ddskk-posframe.el
 ;; Package-Requires: ((emacs "26.1") (posframe "1.5.1") (ddskk "17.2"))
@@ -25,11 +25,8 @@
 
 ;;; Commentary:
 
-;; ddskk-posframe.el provide Henkan tooltip for ddskk via posframe.
-;;
-;; You only need to enable minor-mode; `ddskk-posframe-mode'.
-;;
-;; More information is [[https://github.com/conao3/ddskk-posframe.el][here]]
+;; Enable `ddskk-posframe-mode' to display DDSKK conversion candidates
+;; in a child frame.
 
 ;;; Code:
 
@@ -37,7 +34,7 @@
 (require 'skk)
 
 (defgroup ddskk-posframe nil
-  "Show Henkan tooltip for `skk' via `posframe'."
+  "Display DDSKK conversion candidates with `posframe'."
   :group 'completion)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -46,207 +43,218 @@
 ;;
 
 (defcustom ddskk-posframe-style 'point
-  "The style of ddskk-posframe."
-  :group 'ddskk-posframe
-  :type 'symbol)
+  "Position of the candidate tooltip."
+  :type '(choice (const :tag "At point" point)
+                 (const :tag "Center of window" window-center)
+                 (const :tag "Center of frame" frame-center)
+                 (const :tag "Bottom left of window" window-bottom-left)
+                 (const :tag "Bottom left of frame" frame-bottom-left)
+                 (const :tag "Bottom of frame, centered in window"
+                        frame-bottom-window-center)
+                 (symbol :tag "Custom style")))
 
 (defcustom ddskk-posframe-font nil
-  "The font used by ddskk-posframe.
-When nil, Using current frame's font as fallback."
-  :group 'ddskk-posframe
-  :type '(choice (const :tag "inherit" nil)
-                 string))
+  "Font for the candidate tooltip.
+A nil value inherits the selected frame's font."
+  :type '(choice (const :tag "Inherit" nil) string))
 
 (defcustom ddskk-posframe-width nil
-  "The width of ddskk-posframe."
-  :group 'ddskk-posframe
-  :type '(choice (const :tag "default" nil)
-                 number))
+  "Width of the candidate tooltip in columns.
+A nil value sizes the tooltip to its contents."
+  :type '(choice (const :tag "Fit contents" nil) natnum))
 
 (defcustom ddskk-posframe-height nil
-  "The height of ddskk-posframe."
-  :group 'ddskk-posframe
-  :type '(choice (const :tag "default" nil)
-                 number))
+  "Height of the candidate tooltip in lines.
+A nil value sizes the tooltip to its contents."
+  :type '(choice (const :tag "Fit contents" nil) natnum))
 
 (defcustom ddskk-posframe-min-width nil
-  "The width of ddskk-min-posframe."
-  :group 'ddskk-posframe
-  :type '(choice (const :tag "non-width" nil)
-                 number))
+  "Minimum width of the candidate tooltip in columns.
+A nil value uses 10 columns."
+  :type '(choice (const :tag "Default" nil) natnum))
 
 (defcustom ddskk-posframe-min-height nil
-  "The height of ddskk-min-posframe."
-  :group 'ddskk-posframe
-  :type '(choice (const :tag "non-width" nil)
-                 number))
+  "Minimum height of the candidate tooltip in lines.
+A nil value uses one line."
+  :type '(choice (const :tag "Default" nil) natnum))
 
 (defcustom ddskk-posframe-border-width 1
-  "The border width used by ddskk-posframe.
-When 0, no border is showed."
-  :group 'ddskk-posframe
-  :type '(choice (const :tag "non-width" nil)
-                 number))
+  "Border width of the candidate tooltip in pixels.
+Use zero or nil to hide the border."
+  :type '(choice (const :tag "No border" nil) natnum))
 
 (defcustom ddskk-posframe-parameters nil
-  "The frame parameters used by ddskk-posframe."
-  :group 'ddskk-posframe
-  :type '(choice (const :tag "no-parameters" nil)
-                 number))
+  "Alist of additional frame parameters for the candidate tooltip."
+  :type '(alist :key-type symbol :value-type sexp))
 
 (defface ddskk-posframe
   '((t (:inherit default)))
-  "Face used by the ddskk-posframe."
-  :group 'ddskk-posframe)
+  "Face for the candidate tooltip.")
 
 (defface ddskk-posframe-border
   '((t (:background "gray50")))
-  "Face used by the ddskk-posframe's border."
-  :group 'ddskk-posframe)
+  "Face whose background colors the candidate tooltip border.")
 
 (defvar ddskk-posframe-buffer " *ddskk-posframe-buffer*"
-  "The posframe-buffer used by ddskk-posframe.")
+  "Buffer for the candidate tooltip.")
 
-(defvar ddskk-posframe--display-p nil
-  "The status of `ddskk-posframe--display'.")
+(defvar ddskk-posframe--frame nil
+  "Last frame used to display the candidate tooltip.")
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  Functions
 ;;
 
-(defun ddskk-posframe--display (str &optional poshandler)
-  "Show STR in ddskk posframe via POSHANDLER."
-  (if (not (posframe-workable-p))
-      (warn "ddskk-posframe is busy now!")
-    (setq ddskk-posframe--display-p t)
-    (posframe-show
-     ddskk-posframe-buffer
-     :font ddskk-posframe-font
-     :string str
-     :position (point)
-     :poshandler poshandler
-     :background-color (face-attribute 'ddskk-posframe :background nil t)
-     :foreground-color (face-attribute 'ddskk-posframe :foreground nil t)
-     :height ddskk-posframe-height
-     :width ddskk-posframe-width
-     :min-height (or ddskk-posframe-min-height 1)
-     :min-width (or ddskk-posframe-min-width 10)
-     :internal-border-width ddskk-posframe-border-width
-     :internal-border-color (face-attribute 'ddskk-posframe-border :background nil t)
-     :override-parameters ddskk-posframe-parameters)))
+(defun ddskk-posframe--display (str poshandler)
+  "Show STR in the candidate tooltip using POSHANDLER."
+  (when (ddskk-posframe-workable-p)
+    (setq ddskk-posframe--frame
+          (posframe-show
+           ddskk-posframe-buffer
+           :font ddskk-posframe-font
+           :string str
+           :position (point)
+           :poshandler poshandler
+           :background-color (face-background 'ddskk-posframe nil t)
+           :foreground-color (face-foreground 'ddskk-posframe nil t)
+           :height ddskk-posframe-height
+           :width ddskk-posframe-width
+           :min-height (or ddskk-posframe-min-height 1)
+           :min-width (or ddskk-posframe-min-width 10)
+           :border-width ddskk-posframe-border-width
+           :border-color (face-background 'ddskk-posframe-border nil t)
+           :override-parameters ddskk-posframe-parameters))))
 
 (defun ddskk-posframe-display (str)
-  "Display STR via `posframe' by `ddskk-posframe-style'."
-  (let ((func (intern (format "ddskk-posframe-display-at-%s" ddskk-posframe-style))))
-    (if (functionp func)
-        (funcall func str)
-      (funcall (intern (format "ddskk-posframe-display-at-%s" "point")) str))))
+  "Display STR at the location chosen by `ddskk-posframe-style'."
+  (let ((function (intern-soft
+                   (format "ddskk-posframe-display-at-%s" ddskk-posframe-style))))
+    (funcall (if (and function (fboundp function))
+                 function
+               #'ddskk-posframe-display-at-point)
+             str)))
 
-(eval
- `(progn
-    ,@(mapcar
-       (lambda (elm)
-         `(defun ,(intern (format "ddskk-posframe-display-at-%s" (car elm))) (str)
-            ,(format "Display STR via `posframe' at %s" (car elm))
-            (ddskk-posframe--display str #',(intern (format "posframe-poshandler-%s" (cdr elm))))))
-       '((window-center      . window-center)
-         (frame-center       . frame-center)
-         (window-bottom-left . window-bottom-left-corner)
-         (frame-bottom-left  . frame-bottom-left-corner)
-         (point              . point-bottom-left-corner)))))
+(defun ddskk-posframe-display-at-point (str)
+  "Display STR below point."
+  (ddskk-posframe--display str #'posframe-poshandler-point-bottom-left-corner))
+
+(defun ddskk-posframe-display-at-window-center (str)
+  "Display STR at the center of the selected window."
+  (ddskk-posframe--display str #'posframe-poshandler-window-center))
+
+(defun ddskk-posframe-display-at-frame-center (str)
+  "Display STR at the center of the selected frame."
+  (ddskk-posframe--display
+   str (lambda (info)
+         (let ((position (posframe-poshandler-frame-center info)))
+           (cons (max 0 (car position)) (max 0 (cdr position)))))))
+
+(defun ddskk-posframe-display-at-window-bottom-left (str)
+  "Display STR at the bottom left of the selected window."
+  (ddskk-posframe--display
+   str (lambda (info)
+         (let ((position (posframe-poshandler-window-bottom-left-corner info)))
+           (cons (car position) (max 0 (cdr position)))))))
+
+(defun ddskk-posframe--frame-bottom (info)
+  "Compute the absolute Y position for a bottom-aligned tooltip from INFO."
+  (max 0 (- (plist-get info :parent-frame-height)
+            (plist-get info :posframe-height)
+            (plist-get info :mode-line-height)
+            (plist-get info :minibuffer-height))))
+
+(defun ddskk-posframe-display-at-frame-bottom-left (str)
+  "Display STR at the bottom left of the selected frame."
+  (ddskk-posframe--display
+   str (lambda (info) (cons 0 (ddskk-posframe--frame-bottom info)))))
 
 (defun ddskk-posframe-display-at-frame-bottom-window-center (str)
-  "Display STR via `posframe' at frame-bottom-window-center."
+  "Display STR at the bottom of the frame, centered on the selected window."
   (ddskk-posframe--display
    str (lambda (info)
          (cons (car (posframe-poshandler-window-center info))
-               (cdr (posframe-poshandler-frame-bottom-left-corner info))))))
+               (ddskk-posframe--frame-bottom info)))))
 
 (defun ddskk-posframe-cleanup ()
-  "Cleanup ddskk-posframe."
-  (when (ddskk-posframe-workable-p)
-    (posframe-hide ddskk-posframe-buffer)
-    (setq ddskk-posframe--display-p nil)))
+  "Hide the DDSKK candidate tooltip."
+  (posframe-hide ddskk-posframe-buffer))
 
 (defun ddskk-posframe-workable-p ()
-  "Test ddskk-posframe workable status."
-  (and (>= emacs-major-version 26)
-       (not (or noninteractive
-                (not (display-graphic-p))))))
+  "Return non-nil if a candidate tooltip can be shown."
+  (and (display-graphic-p) (posframe-workable-p)))
 
 (defun ddskk-posframe-window ()
-  "Return the posframe window displaying `ddskk-posframe-buffer'."
-  (frame-selected-window
-   (buffer-local-value 'posframe--frame
-                       (get-buffer ddskk-posframe-buffer))))
+  "Return the latest candidate tooltip window, or nil if it is gone."
+  (when (frame-live-p ddskk-posframe--frame)
+    (frame-selected-window ddskk-posframe--frame)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  Minormode definition
+;;  Minor mode definition
 ;;
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  Advices
+;;  Advice
 ;;
 
 (defvar ddskk-posframe-advice-alist
   '((skk-henkan             . ddskk-posframe--skk-henkan)
     (skk-henkan-in-minibuff . ddskk-posframe--skk-henkan-in-minibuff)))
 
-(defun ddskk-posframe--skk-henkan (fn &rest args)
-  "Around advice for `skk-henkan', FN with ARGS."
-  (apply fn args)
-  (ddskk-posframe-cleanup))
+(defun ddskk-posframe--skk-henkan (function &rest args)
+  "Run DDSKK conversion FUNCTION with ARGS and hide the tooltip on exit."
+  (unwind-protect
+      (apply function args)
+    (ddskk-posframe-cleanup)))
 
-(defun ddskk-posframe--skk-henkan-in-minibuff (fn &rest args)
-  "Around advice for `skk-henkan-in-minibuff', FN with ARGS."
-  (ddskk-posframe-display "↓辞書登録中↓")
-  (apply fn args))
+(defun ddskk-posframe--skk-henkan-in-minibuff (function &rest args)
+  "Show the registration tooltip while running FUNCTION with ARGS."
+  (unwind-protect
+      (progn
+        (ddskk-posframe-display "↓辞書登録中↓")
+        (apply function args))
+    (ddskk-posframe-cleanup)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;;  Variables
 ;;
 
-(defvar ddskk-posframe-saved-variables-alist nil)
+(defvar ddskk-posframe-saved-variables-alist nil
+  "Default DDSKK settings to restore when the mode is disabled.")
 (defvar ddskk-posframe-variables-alist
   '((skk-show-tooltip     . t)
     (skk-tooltip-function . ddskk-posframe-display)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;;  Minormode
+;;  Minor mode
 ;;
 
 ;;;###autoload
 (define-minor-mode ddskk-posframe-mode
-  "Enable ddskk-posframe-mode."
-  :init-value nil
+  "Display DDSKK conversion candidates in a child frame."
   :global t
   :lighter " SKK-pf"
   :group 'ddskk-posframe
-  (let ((advices    ddskk-posframe-advice-alist)
-        (vars       ddskk-posframe-variables-alist)
-        (saved-vars ddskk-posframe-saved-variables-alist))
-    (if ddskk-posframe-mode
-        (progn
-          (mapc (lambda (elm)
-                  (let ((pair (assoc (car elm) ddskk-posframe-saved-variables-alist)))
-                    (if pair
-                        (setcdr pair (symbol-value (car elm)))
-                      (push `(,(car elm) . ,(symbol-value (car elm)))
-                            ddskk-posframe-saved-variables-alist))))
-                vars)
-          (eval
-           `(progn
-              ,@(mapcar (lambda (elm) `(advice-add #',(car elm) :around #',(cdr elm))) advices)
-              ,@(mapcar (lambda (elm) `(setq-default ,(car elm) ',(cdr elm))) vars))))
-      (eval
-       `(progn
-          ,@(mapcar (lambda (elm) `(advice-remove #',(car elm) #',(cdr elm))) advices)
-          ,@(mapcar (lambda (elm) `(setq-default ,(car elm) ',(cdr elm))) saved-vars))))))
+  (if ddskk-posframe-mode
+      (progn
+        (unless ddskk-posframe-saved-variables-alist
+          (dolist (entry ddskk-posframe-variables-alist)
+            (push (cons (car entry) (default-value (car entry)))
+                  ddskk-posframe-saved-variables-alist)))
+        (dolist (entry ddskk-posframe-variables-alist)
+          (set-default (car entry) (cdr entry)))
+        (dolist (entry ddskk-posframe-advice-alist)
+          (advice-add (car entry) :around (cdr entry))))
+    (dolist (entry ddskk-posframe-advice-alist)
+      (advice-remove (car entry) (cdr entry)))
+    (dolist (entry ddskk-posframe-saved-variables-alist)
+      (set-default (car entry) (cdr entry)))
+    (setq ddskk-posframe-saved-variables-alist nil)
+    (ddskk-posframe-cleanup)))
 
 (provide 'ddskk-posframe)
 ;;; ddskk-posframe.el ends here

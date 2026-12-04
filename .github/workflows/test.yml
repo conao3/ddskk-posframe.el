@@ -6,6 +6,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.allow_failure == true }}
     strategy:
       fail-fast: false
       matrix:
@@ -28,9 +29,8 @@ jobs:
     - uses: cask/setup-cask@v1.1.0
 
     - name: Run tests
-      if: matrix.allow_failure != true
-      run: 'make test'
+      run: make test
 
-    - name: Run tests (allow failure)
-      if: matrix.allow_failure == true
-      run: 'make test || true'
+    - name: Lint package
+      if: matrix.emacs_version == '31.1'
+      run: make lint

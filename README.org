@@ -77,12 +77,14 @@ Available styles:
 - ~frame-center~ - Center of the frame
 - ~window-bottom-left~ - Bottom left of the window
 - ~frame-bottom-left~ - Bottom left of the frame
+- ~frame-bottom-window-center~ - Bottom of the frame, centered in the current window
 
 * Contributing
 
 Contributions are welcome. Please feel free to submit issues and pull requests.
 
-The test suite runs on Emacs 26.1 and later versions.
+Run ~make build~, ~make lint~, and ~make test~ with Cask installed. The test
+suite runs on Emacs 26.1 and later versions.
 
 * License
 

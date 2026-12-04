@@ -22,13 +22,13 @@ PACKAGE_NAME := ddskk-posframe
 REPO_NAME    := ddskk-posframe.el
 
 EMACS        ?= emacs
-ELS          := $(shell cask files)
+ELC          := $(PACKAGE_NAME).elc
 
 GIT_HOOKS    := pre-commit
 
 ##################################################
 
-.PHONY: all
+.PHONY: all git-hook help deps build lint test clean
 
 all: git-hook help
 
@@ -42,11 +42,13 @@ help:
 	$(info Commands)
 	$(info ========)
 	$(info   - make          # Install git-hook to your local .git folder)
+	$(info   - make build    # Byte-compile $(PACKAGE_NAME))
+	$(info   - make lint     # Run package-lint and checkdoc)
 	$(info   - make test     # Test $(PACKAGE_NAME))
 	$(info )
 	$(info Cleaning)
 	$(info ========)
-	$(info   - make clean    # Clean compiled files, docker conf files)
+	$(info   - make clean    # Clean compiled files and dependencies)
 	$(info )
 	$(info This Makefile required `cask`)
 	$(info See https://github.com/$(REPO_USER)/$(REPO_NAME)#contribution)
@@ -54,17 +56,18 @@ help:
 
 ##############################
 
-%.elc: %.el .cask
-	cask exec $(EMACS) -Q --batch -f batch-byte-compile $<
-
-.cask: Cask
+deps:
 	cask install
-	touch $@
 
-##############################
+build: deps
+	cask exec $(EMACS) -Q --batch --eval "(setq byte-compile-error-on-warn t)" -f batch-byte-compile $(PACKAGE_NAME).el
 
-test: $(ELS:%.el=%.elc)
+lint: build
+	cask exec $(EMACS) -Q --batch -l package-lint -f package-lint-batch-and-exit $(PACKAGE_NAME).el
+	cask exec $(EMACS) -Q --batch -l checkdoc $(PACKAGE_NAME).el -f checkdoc-batch
+
+test: build
 	cask exec buttercup -L .
 
 clean:
-	rm -rf $(ELS:%.el=%.elc) .cask
+	rm -rf $(ELC) .cask
