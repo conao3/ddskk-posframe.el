@@ -64,7 +64,8 @@ build: deps
 
 lint: build
 	cask exec $(EMACS) -Q --batch -l package-lint -f package-lint-batch-and-exit $(PACKAGE_NAME).el
-	cask exec $(EMACS) -Q --batch -l checkdoc $(PACKAGE_NAME).el -f checkdoc-batch
+	cask exec $(EMACS) -Q --batch -l checkdoc $(PACKAGE_NAME).el \
+		--eval '(let ((checkdoc-create-error-function (lambda (text start &rest _) (error "%s:%d: %s" (buffer-name) (line-number-at-pos start) text)))) (checkdoc-current-buffer t))'
 
 test: build
 	cask exec buttercup -L .
