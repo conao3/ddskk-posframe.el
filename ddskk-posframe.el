@@ -200,11 +200,12 @@ Use zero or nil to hide the border."
 ;;
 
 (defvar ddskk-posframe-advice-alist
-  '((skk-henkan             . ddskk-posframe--skk-henkan)
-    (skk-henkan-in-minibuff . ddskk-posframe--skk-henkan-in-minibuff)))
+  '((skk-henkan . ddskk-posframe--call-with-cleanup)
+    (skk-henkan-in-minibuff . ddskk-posframe--skk-henkan-in-minibuff)
+    (skk-input-by-code-or-menu . ddskk-posframe--call-with-cleanup)))
 
-(defun ddskk-posframe--skk-henkan (function &rest args)
-  "Run DDSKK conversion FUNCTION with ARGS and hide the tooltip on exit."
+(defun ddskk-posframe--call-with-cleanup (function &rest args)
+  "Call FUNCTION with ARGS and hide the DDSKK tooltip on exit."
   (unwind-protect
       (apply function args)
     (ddskk-posframe-cleanup)))

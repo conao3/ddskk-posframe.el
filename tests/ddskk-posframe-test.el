@@ -29,6 +29,7 @@
 (require 'buttercup)
 (require 'cl-lib)
 (require 'ddskk-posframe)
+(require 'skk-kcode)
 
 (describe "Candidate tooltip display"
   (it "uses Posframe's border arguments and omits unspecified colors"
@@ -86,14 +87,14 @@
 (describe "DDSKK advice"
   (it "preserves the conversion result and hides the tooltip"
     (spy-on 'ddskk-posframe-cleanup)
-    (expect (ddskk-posframe--skk-henkan #'identity 'candidate)
+    (expect (ddskk-posframe--call-with-cleanup #'identity 'candidate)
             :to-be 'candidate)
     (expect 'ddskk-posframe-cleanup :to-have-been-called))
 
   (it "hides the tooltip when conversion exits nonlocally"
     (spy-on 'ddskk-posframe-cleanup)
     (expect (catch 'cancel
-              (ddskk-posframe--skk-henkan
+              (ddskk-posframe--call-with-cleanup
                (lambda () (throw 'cancel 'cancelled))))
             :to-be 'cancelled)
     (expect 'ddskk-posframe-cleanup :to-have-been-called))
@@ -106,6 +107,37 @@
             :to-throw 'error)
     (expect 'ddskk-posframe-display :to-have-been-called-with "↓辞書登録中↓")
     (expect 'ddskk-posframe-cleanup :to-have-been-called)))
+
+(describe "JIS code menu"
+  (before-each
+    (spy-on 'ddskk-posframe-display)
+    (spy-on 'ddskk-posframe-cleanup)
+    (spy-on 'skk-kcode-read-code-string :and-return-value "")
+    (ddskk-posframe-mode 1))
+
+  (after-each
+    (ddskk-posframe-mode -1))
+
+  (it "hides the tooltip after inserting the selected character"
+    (with-temp-buffer
+      (let ((skk-kcode-method 'code-or-menu)
+            (unread-command-events '(?s ?s)))
+        (skk-input-by-code-or-menu)
+        (expect (buffer-string) :to-equal "＿")
+        (expect 'ddskk-posframe-display :to-have-been-called)
+        (expect 'ddskk-posframe-cleanup :to-have-been-called))))
+
+  (it "hides the tooltip when the menu is cancelled"
+    (with-temp-buffer
+      (let ((skk-kcode-method 'code-or-menu)
+            (unread-command-events '(?\C-g)))
+        (expect (condition-case nil
+                    (skk-input-by-code-or-menu)
+                  (quit 'cancelled))
+                :to-be 'cancelled)
+        (expect (buffer-string) :to-equal "")
+        (expect 'ddskk-posframe-display :to-have-been-called)
+        (expect 'ddskk-posframe-cleanup :to-have-been-called)))))
 
 (describe "DDSKK Posframe mode"
   (it "restores the original defaults and removes advice on disable"
@@ -123,7 +155,7 @@
             (expect (default-value 'skk-show-tooltip) :to-be t)
             (expect (default-value 'skk-tooltip-function)
                     :to-be #'ddskk-posframe-display)
-            (expect (advice-member-p #'ddskk-posframe--skk-henkan 'skk-henkan)
+            (expect (advice-member-p #'ddskk-posframe--call-with-cleanup 'skk-henkan)
                     :not :to-be nil)
             (ddskk-posframe-mode -1)
             (expect (default-value 'skk-show-tooltip) :to-be nil)
