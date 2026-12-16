@@ -61,7 +61,13 @@ Enable ~ddskk-posframe-mode~ to activate the posframe tooltip:
 (ddskk-posframe-mode 1)
 #+end_src
 
-Disable the mode to revert to the default tooltip behavior.
+Disable the mode with ~(ddskk-posframe-mode -1)~ to restore the previous
+DDSKK tooltip settings and remove the child frame. If you change a DDSKK
+tooltip setting while the mode is active, your change is kept.
+
+If the selected frame cannot display a child frame, lists sent to this
+package (including the JIS code menu) appear in the echo area. The
+dictionary-registration indicator is shown only in a child frame.
 
 * Customization
 
@@ -79,16 +85,33 @@ Available styles:
 - ~frame-bottom-left~ - Bottom left of the frame
 - ~frame-bottom-window-center~ - Bottom of the frame, centered in the current window
 
+For a custom style, define a function named
+~ddskk-posframe-display-at-STYLE~ that takes one candidate string, and
+set ~ddskk-posframe-style~ to the symbol ~STYLE~. Unknown styles use
+~point~.
+
+Use ~M-x customize-group RET ddskk-posframe RET~ to change the font,
+dimensions, or border. Set ~ddskk-posframe-border-width~ to ~nil~ or ~0~
+to remove the border. Use ~ddskk-posframe-registration-indicator~ to
+change the dictionary-registration text, or set it to ~nil~ to disable
+that indicator without disabling candidate tooltips.
+
 * Contributing
 
 Contributions are welcome. Please feel free to submit issues and pull requests.
 
-Run ~make build~, ~make lint~, and ~make test~ with Cask installed. The test
-suite runs on Emacs 26.1 and later versions.
+Run ~make build~, ~make lint~, and ~make test~ with Cask installed. The ERT
+suite runs on Emacs 26.1 and later versions. To use cached dependencies
+instead of Cask, set ~OFFLINE=1~ and supply Emacs load paths in
+~EMACS_FLAGS~. If you put dependency directories on ~load-path~ without
+activating the packages, also load the DDSKK dependency autoloads with
+~-l ccc-autoloads~. For ~lint~, make package-lint and its dependencies
+available as well and use ~LINT_FLAGS~ for any package archive or
+package-directory configuration needed by package-lint.
 
 * License
 
-This project is licensed under the GNU Affero General Public License v3.0. See the [[https://github.com/conao3/ddskk-posframe.el/blob/master/LICENSE][LICENSE]] file for details.
+This project is licensed under the GNU General Public License, version 3 or later. See the [[https://github.com/conao3/ddskk-posframe.el/blob/master/LICENSE][LICENSE]] file for details.
 
 * Author
 

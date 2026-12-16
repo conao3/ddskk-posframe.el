@@ -22,6 +22,19 @@ PACKAGE_NAME := ddskk-posframe
 REPO_NAME    := ddskk-posframe.el
 
 EMACS        ?= emacs
+EMACS_FLAGS  ?=
+LINT_FLAGS   ?=
+OFFLINE      ?= 0
+
+ifeq ($(OFFLINE),1)
+BUILD_DEPS   :=
+EMACS_BATCH  = $(EMACS) -Q --batch
+LINT_BATCH   = $(EMACS_BATCH)
+else
+BUILD_DEPS   := deps
+EMACS_BATCH  = cask exec $(EMACS) -Q --batch
+LINT_BATCH   = cask $(EMACS) --batch
+endif
 ELC          := $(PACKAGE_NAME).elc
 
 GIT_HOOKS    := pre-commit
@@ -50,7 +63,7 @@ help:
 	$(info ========)
 	$(info   - make clean    # Clean compiled files and dependencies)
 	$(info )
-	$(info This Makefile required `cask`)
+	$(info Use OFFLINE=1 and EMACS_FLAGS for cached dependencies; otherwise Cask is required.)
 	$(info See https://github.com/$(REPO_USER)/$(REPO_NAME)#contribution)
 	$(info )
 
@@ -59,16 +72,16 @@ help:
 deps:
 	cask install
 
-build: deps
-	cask exec $(EMACS) -Q --batch --eval "(setq byte-compile-error-on-warn t)" -f batch-byte-compile $(PACKAGE_NAME).el
+build: $(BUILD_DEPS)
+	$(EMACS_BATCH) $(EMACS_FLAGS) --eval "(setq byte-compile-error-on-warn t)" -f batch-byte-compile $(PACKAGE_NAME).el
 
 lint: build
-	cask emacs --batch -l package-lint -f package-lint-batch-and-exit $(PACKAGE_NAME).el
-	cask exec $(EMACS) -Q --batch -l checkdoc $(PACKAGE_NAME).el \
+	$(LINT_BATCH) $(EMACS_FLAGS) $(LINT_FLAGS) -l package-lint -f package-lint-batch-and-exit $(PACKAGE_NAME).el
+	$(EMACS_BATCH) $(EMACS_FLAGS) -l checkdoc $(PACKAGE_NAME).el \
 		--eval '(let ((checkdoc-create-error-function (lambda (text start &rest _) (error "%s:%d: %s" (buffer-name) (line-number-at-pos start) text)))) (checkdoc-current-buffer t))'
 
 test: build
-	cask exec buttercup -L .
+	$(EMACS_BATCH) $(EMACS_FLAGS) -L . -l tests/ddskk-posframe-test.el -f ert-run-tests-batch-and-exit
 
 clean:
 	rm -rf $(ELC) .cask
