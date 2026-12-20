@@ -1,4 +1,4 @@
-#+title: ddskk-posframe
+#+title: ddskk-posframe.el
 #+author: Naoya Yamashita
 
 [[https://github.com/conao3/ddskk-posframe.el][https://raw.githubusercontent.com/conao3/files/master/blob/headers/png/ddskk-posframe.el.png]]
