@@ -64,27 +64,27 @@ A nil value inherits the selected frame's font."
 (defcustom ddskk-posframe-width nil
   "Width of the candidate tooltip in columns.
 A nil value sizes the tooltip to its contents."
-  :type '(choice (const :tag "Fit contents" nil) natnum))
+  :type '(choice (const :tag "Fit contents" nil) integer))
 
 (defcustom ddskk-posframe-height nil
   "Height of the candidate tooltip in lines.
 A nil value sizes the tooltip to its contents."
-  :type '(choice (const :tag "Fit contents" nil) natnum))
+  :type '(choice (const :tag "Fit contents" nil) integer))
 
 (defcustom ddskk-posframe-min-width nil
   "Minimum width of the candidate tooltip in columns.
 A nil value uses 10 columns."
-  :type '(choice (const :tag "Default" nil) natnum))
+  :type '(choice (const :tag "Default" nil) integer))
 
 (defcustom ddskk-posframe-min-height nil
   "Minimum height of the candidate tooltip in lines.
 A nil value uses one line."
-  :type '(choice (const :tag "Default" nil) natnum))
+  :type '(choice (const :tag "Default" nil) integer))
 
 (defcustom ddskk-posframe-border-width 1
   "Border width of the candidate tooltip in pixels.
 Use zero or nil to hide the border."
-  :type '(choice (const :tag "No border" nil) natnum))
+  :type '(choice (const :tag "No border" nil) integer))
 
 (defcustom ddskk-posframe-parameters nil
   "Alist of additional frame parameters for the candidate tooltip."

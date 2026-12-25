@@ -28,6 +28,7 @@
 
 (require 'ert)
 (require 'cl-lib)
+(require 'cus-edit)
 (require 'ddskk-posframe)
 (require 'skk-kcode)
 
@@ -75,6 +76,17 @@
         (should (equal (plist-get options :min-height) 1))
         (dolist (property '(:background-color :foreground-color :border-color))
           (should-not (plist-get options property)))))))
+
+(ert-deftest ddskk-posframe-test-numeric-options-are-customizable ()
+  (dolist (option '(ddskk-posframe-width
+                    ddskk-posframe-height
+                    ddskk-posframe-min-width
+                    ddskk-posframe-min-height
+                    ddskk-posframe-border-width))
+    (let ((widget (widget-convert (custom-variable-type option))))
+      (dolist (value '(nil 0 5))
+        (should (widget-apply widget :match value)))
+      (should-not (widget-apply widget :match "5")))))
 
 (ert-deftest ddskk-posframe-test-custom-style ()
   (let ((ddskk-posframe-style 'test-style))
